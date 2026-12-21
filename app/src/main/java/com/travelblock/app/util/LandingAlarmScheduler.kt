@@ -5,6 +5,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.travelblock.app.data.database.FlightLogStatus
+import com.travelblock.app.data.repository.FlightCompletionRequest
 import com.travelblock.app.domain.model.ActiveFlight
 import kotlinx.coroutines.launch
 
@@ -113,18 +115,21 @@ class LandingAlarmReceiver : android.content.BroadcastReceiver() {
         flight: com.travelblock.app.domain.model.ActiveFlight,
     ) {
         val points = com.travelblock.app.domain.engine.FlightRewardCalculator.completedReward(flight)
-        val id = java.util.UUID.nameUUIDFromBytes("${flight.flightNumber}:${flight.startedAt.toEpochMilli()}".toByteArray()).toString()
-        container.flightLogRepository.insertFlightLog(flight.toCompletedLog(id, points))
-        container.pointsRepository.insertTransaction(flight.toCompletedPoints(id, points))
-        val minutes = flight.breakAfterLeg(flight.itineraryLegIndex)
-        val layover = flight.copy(
-            status = com.travelblock.app.domain.model.ActiveFlightStatus.Layover,
-            itineraryPointsEarned = flight.itineraryPointsEarned + points,
-            layoverEndsAtEpochMillis = flight.plannedArrivalAt.toEpochMilli() +
-                java.time.Duration.ofMinutes(minutes.toLong()).toMillis(),
+        val persistence = container.flightCompletionPersistence
+        val layover = persistence.createLayoverSession(
+            flight = flight,
+            pointsEarned = points,
+            layoverStart = flight.plannedArrivalAt,
         )
-        container.activeFlightSessionRepository.saveActiveFlight(layover)
-        container.settingsRepository.setCurrentAirportCode(com.travelblock.app.data.settings.AirportCode(flight.destination.code))
+        persistence.persist(
+            FlightCompletionRequest(
+                flight = flight,
+                status = FlightLogStatus.COMPLETED,
+                endedAt = flight.plannedArrivalAt,
+                pointsEarned = points,
+                sessionAfter = layover,
+            ),
+        )
         container.notificationHelper.showFlightLandedNotification(flight.flightNumber, flight.destination.displayCode)
         refreshLayover(context, container, layover)
     }
@@ -141,35 +146,3 @@ class LandingAlarmReceiver : android.content.BroadcastReceiver() {
         }
     }
 }
-
-private fun com.travelblock.app.domain.model.ActiveFlight.toCompletedLog(
-    id: String,
-    points: Int,
-) = com.travelblock.app.data.database.FlightLogEntity(
-    id = id,
-    flightNumber = flightNumber,
-    originCode = origin.code,
-    destinationCode = destination.code,
-    durationMinutes = durationMinutes,
-    distanceMiles = distanceMiles,
-    status = com.travelblock.app.data.database.FlightLogStatus.COMPLETED.name,
-    startedAt = startedAt.toEpochMilli(),
-    endedAt = plannedArrivalAt.toEpochMilli(),
-    seat = seat.label,
-    pointsEarned = points,
-    focusObjective = focusObjective,
-    focusTag = focusTag,
-    todoistTaskId = todoistTaskId,
-    todoistTaskContent = todoistTaskContent,
-)
-
-private fun com.travelblock.app.domain.model.ActiveFlight.toCompletedPoints(
-    id: String,
-    points: Int,
-) = com.travelblock.app.data.database.PointsTransactionEntity(
-    id = id,
-    amount = points,
-    reason = "Completed flight",
-    createdAt = plannedArrivalAt.toEpochMilli(),
-    relatedFlightId = id,
-)

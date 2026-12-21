@@ -23,13 +23,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.travelblock.app.TravelBlockContainer
-import com.travelblock.app.data.database.FlightLogEntity
 import com.travelblock.app.data.database.FlightLogStatus
-import com.travelblock.app.data.database.PointsTransactionEntity
+import com.travelblock.app.data.repository.FlightCompletionRequest
 import com.travelblock.app.data.settings.UserSettings
-import com.travelblock.app.data.settings.AirportCode
 import com.travelblock.app.data.settings.SettingEnabled
 import com.travelblock.app.domain.engine.FlightRewardCalculator
+import com.travelblock.app.domain.engine.ItineraryRewards
 import com.travelblock.app.domain.engine.createInitialFlight
 import com.travelblock.app.domain.model.ActiveFlight
 import com.travelblock.app.domain.model.ArrivalSummary
@@ -59,75 +58,11 @@ import com.travelblock.app.ui.util.AnnouncementDetails
 import com.travelblock.app.ui.util.announcement
 import com.travelblock.app.ui.util.AudioPlaybackSettings
 import java.time.Instant
-import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import com.travelblock.app.MainActivity
 import com.travelblock.app.ui.theme.TravelBlockTheme
-
-private suspend fun recordRestoredArrival(
-    container: TravelBlockContainer,
-    flight: ActiveFlight,
-) {
-    val legPoints = FlightRewardCalculator.completedReward(flight)
-    val bonus = if (flight.isItinerary) {
-        com.travelblock.app.domain.engine.ItineraryRewards.completionBonus(flight.itineraryFocusMinutes)
-    } else 0
-    recordRestoredLeg(container, flight, legPoints, bonus)
-}
-
-private suspend fun recordRestoredLeg(
-    container: TravelBlockContainer,
-    flight: ActiveFlight,
-    pointsEarned: Int,
-    tripBonus: Int = 0,
-) {
-    val flightId = UUID.nameUUIDFromBytes(
-        "${flight.flightNumber}:${flight.startedAt.toEpochMilli()}".toByteArray(),
-    ).toString()
-    val endedAt = flight.plannedArrivalAt.toEpochMilli()
-    container.flightLogRepository.insertFlightLog(
-        FlightLogEntity(
-            id = flightId,
-            flightNumber = flight.flightNumber,
-            originCode = flight.origin.code,
-            destinationCode = flight.destination.code,
-            durationMinutes = flight.durationMinutes,
-            distanceMiles = flight.distanceMiles,
-            status = FlightLogStatus.COMPLETED.name,
-            startedAt = flight.startedAt.toEpochMilli(),
-            endedAt = endedAt,
-            seat = flight.seat.label,
-            pointsEarned = pointsEarned,
-            focusObjective = flight.focusObjective,
-            focusTag = flight.focusTag,
-            todoistTaskId = flight.todoistTaskId,
-            todoistTaskContent = flight.todoistTaskContent,
-        ),
-    )
-    container.pointsRepository.insertTransaction(
-        PointsTransactionEntity(
-            id = flightId,
-            amount = pointsEarned,
-            reason = "Completed flight",
-            createdAt = endedAt,
-            relatedFlightId = flightId,
-        ),
-    )
-    if (tripBonus > 0) {
-        container.pointsRepository.insertTransaction(
-            PointsTransactionEntity(
-                id = "$flightId-trip-bonus",
-                amount = tripBonus,
-                reason = "Completed long-haul trip",
-                createdAt = endedAt,
-                relatedFlightId = flightId,
-            ),
-        )
-    }
-    container.settingsRepository.setCurrentAirportCode(AirportCode(flight.destination.code))
-}
 
 @Composable
 internal fun RestoreActiveFlightEffect(runtime: TravelBlockRuntime) {
@@ -166,21 +101,37 @@ private suspend fun restoreLayover(flight: ActiveFlight, runtime: TravelBlockRun
 
 private suspend fun restoreLandedItineraryLeg(flight: ActiveFlight, runtime: TravelBlockRuntime) {
     val points = FlightRewardCalculator.completedReward(flight)
-    recordRestoredLeg(runtime.container, flight, points)
-    val minutes = flight.breakAfterLeg(flight.itineraryLegIndex)
-    val next = flight.copy(
-        status = com.travelblock.app.domain.model.ActiveFlightStatus.Layover,
-        itineraryPointsEarned = flight.itineraryPointsEarned + points,
-        layoverEndsAtEpochMillis = flight.plannedArrivalAt.toEpochMilli() +
-            java.time.Duration.ofMinutes(minutes.toLong()).toMillis(),
+    val persistence = runtime.container.flightCompletionPersistence
+    val next = persistence.createLayoverSession(
+        flight = flight,
+        pointsEarned = points,
+        layoverStart = flight.plannedArrivalAt,
     )
-    runtime.container.activeFlightSessionRepository.saveActiveFlight(next)
+    persistence.persist(
+        FlightCompletionRequest(
+            flight = flight,
+            status = FlightLogStatus.COMPLETED,
+            endedAt = flight.plannedArrivalAt,
+            pointsEarned = points,
+            sessionAfter = next,
+        ),
+    )
     restoreLayover(next, runtime)
 }
 
 private suspend fun restoreArrivedFlight(flight: ActiveFlight, runtime: TravelBlockRuntime) {
-    recordRestoredArrival(runtime.container, flight)
-    runtime.container.activeFlightSessionRepository.clearActiveFlight()
+    val legPoints = FlightRewardCalculator.completedReward(flight)
+    val bonus = if (flight.isItinerary) ItineraryRewards.completionBonus(flight.itineraryFocusMinutes) else 0
+    runtime.container.flightCompletionPersistence.persist(
+        FlightCompletionRequest(
+            flight = flight,
+            status = FlightLogStatus.COMPLETED,
+            endedAt = flight.plannedArrivalAt,
+            pointsEarned = legPoints,
+            tripBonus = bonus,
+            sessionAfter = null,
+        ),
+    )
     runtime.container.landingAlarmScheduler.cancel()
     runtime.container.liveUpdateRefreshScheduler.cancel()
     runtime.container.liveFlightNotificationHelper.cancel()
@@ -189,8 +140,7 @@ private suspend fun restoreArrivedFlight(flight: ActiveFlight, runtime: TravelBl
         null,
         ArrivalSummary.fromCompletedFlight(
             flight = flight,
-            pointsEarned = FlightRewardCalculator.completedReward(flight) +
-                if (flight.isItinerary) com.travelblock.app.domain.engine.ItineraryRewards.completionBonus(flight.itineraryFocusMinutes) else 0,
+            pointsEarned = legPoints + bonus,
             routeAirports = runtime.container.airportRepository.getAllAirports(),
         ),
     )

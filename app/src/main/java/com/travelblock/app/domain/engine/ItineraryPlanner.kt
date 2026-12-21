@@ -29,27 +29,11 @@ object ItineraryPlanner {
         val (origin, destination, airports, trip) = request
         val preset = trip.preset
         if (origin.code == destination.code || trip.focusMinutes <= 0) return null
-        val usableAirports = airports.filter {
-            it.isUsableForTravelBlockRouting && it.code != origin.code && it.code != destination.code
-        }
-        val usableMajorHubs = usableAirports.filter { it.isMajorHub }
-        val originToDestinationMiles = AirportRouteEngine.distanceMiles(
-            origin.latitude, origin.longitude, destination.latitude, destination.longitude,
-        )
-        val preferredHubCodes = if (originToDestinationMiles >= LONG_HAUL_PREFERRED_HUB_MIN_MILES) {
-            preferredHubCodes(origin, destination)
-        } else {
-            emptySet()
-        }
+        val context = buildRouteContext(origin, destination, airports)
         val route = mutableListOf<Airport>()
         val excluded = mutableSetOf<String>()
-        val context = RouteContext(origin, destination, originToDestinationMiles, preferredHubCodes)
         for (index in 1 until preset.legCount) {
-            val target = stopTarget(index, preset.legCount, context)
-            val stop = (if (preset.legCount == 2) HubRouting.connect(origin, destination, usableMajorHubs)?.hub else null)
-                ?: chooseStop(target, usableMajorHubs, usableAirports, excluded, context)
-                ?: chooseRepeatedStop(target, usableAirports, context)
-                ?: return null
+            val stop = selectStop(index, preset.legCount, excluded, context) ?: return null
             route += stop
             excluded += stop.code
         }
@@ -65,6 +49,42 @@ object ItineraryPlanner {
                 breakDurationsMinutes = trip.breakDurationsMinutes,
             ),
         )
+    }
+
+    private fun buildRouteContext(origin: Airport, destination: Airport, airports: List<Airport>): RouteContext {
+        val usableAirports = airports.filter {
+            it.isUsableForTravelBlockRouting && it.code != origin.code && it.code != destination.code
+        }
+        val candidates = CandidatePool(
+            usableAirports = usableAirports,
+            usableMajorHubs = usableAirports.filter { it.isMajorHub },
+        )
+        val originToDestinationMiles = AirportRouteEngine.distanceMiles(
+            origin.latitude, origin.longitude, destination.latitude, destination.longitude,
+        )
+        val preferredHubCodes = if (originToDestinationMiles >= LONG_HAUL_PREFERRED_HUB_MIN_MILES) {
+            preferredHubCodes(origin, destination)
+        } else {
+            emptySet()
+        }
+        return RouteContext(origin, destination, candidates, preferredHubCodes)
+    }
+
+    private fun selectStop(
+        index: Int,
+        legCount: Int,
+        excluded: Set<String>,
+        context: RouteContext,
+    ): Airport? {
+        val target = stopTarget(index, legCount, context)
+        val directHub = if (legCount == 2) {
+            HubRouting.connect(context.origin, context.destination, context.candidates.usableMajorHubs)?.hub
+        } else {
+            null
+        }
+        return directHub
+            ?: chooseStop(target, excluded, context)
+            ?: chooseRepeatedStop(target, context)
     }
 
     /**
@@ -83,33 +103,32 @@ object ItineraryPlanner {
         }
     }
 
-    private fun chooseRepeatedStop(target: GeoPoint, usableAirports: List<Airport>, context: RouteContext): Airport? =
-        usableAirports.minByOrNull { stopScore(it, target, context) }
+    private fun chooseRepeatedStop(target: GeoPoint, context: RouteContext): Airport? =
+        context.candidates.usableAirports.minByOrNull { stopScore(it, target, context) }
 
     private fun chooseStop(
         target: GeoPoint,
-        usableMajorHubs: List<Airport>,
-        usableAirports: List<Airport>,
         excludedCodes: Set<String>,
         context: RouteContext,
     ): Airport? {
+        val candidates = context.candidates
         // Connections happen at major hubs; only scan non-hub airports when no far major hub exists.
-        usableMajorHubs.asSequence()
+        candidates.usableMajorHubs.asSequence()
             .filter { it.code !in excludedCodes && isFarFromEnds(it, context) }
             .minByOrNull { stopScore(it, target, context) }
             ?.let { return it }
 
-        usableAirports.asSequence()
+        candidates.usableAirports.asSequence()
             .filter { !it.isMajorHub && it.code !in excludedCodes && isFarFromEnds(it, context) }
             .minByOrNull { stopScore(it, target, context) }
             ?.let { return it }
 
-        usableMajorHubs.asSequence()
+        candidates.usableMajorHubs.asSequence()
             .filter { it.code !in excludedCodes }
             .minByOrNull { stopScore(it, target, context) }
             ?.let { return it }
 
-        return usableAirports.asSequence()
+        return candidates.usableAirports.asSequence()
             .filter { !it.isMajorHub && it.code !in excludedCodes }
             .minByOrNull { stopScore(it, target, context) }
     }
@@ -160,10 +179,15 @@ object ItineraryPlanner {
 
     private fun Airport.toPoint() = GeoPoint(latitude, longitude)
 
+    private data class CandidatePool(
+        val usableAirports: List<Airport>,
+        val usableMajorHubs: List<Airport>,
+    )
+
     private data class RouteContext(
         val origin: Airport,
         val destination: Airport,
-        val originToDestinationMiles: Double,
+        val candidates: CandidatePool,
         val preferredHubCodes: Set<String>,
     )
 }

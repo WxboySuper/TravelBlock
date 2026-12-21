@@ -49,17 +49,8 @@ class CockpitViewModel(
     autoTick: Boolean = false,
     flightCompletionPersistence: FlightCompletionPersistence? = null,
 ) : ViewModel() {
-    private val completionPersistence: FlightCompletionPersistence? = flightCompletionPersistence ?: run {
-        val logs = flightLogRepository ?: return@run null
-        val points = pointsRepository ?: return@run null
-        val settings = settingsRepository ?: return@run null
-        FlightCompletionPersistence(
-            flightLogRepository = logs,
-            pointsRepository = points,
-            settingsRepository = settings,
-            activeFlightSessionRepository = activeFlightSessionRepository,
-        )
-    }
+    private val completionPersistence: FlightCompletionPersistence? =
+        resolveCompletionPersistence(flightCompletionPersistence)
     var uiState by mutableStateOf(activeFlight.toUiState())
         private set
     private var resultSaved = false
@@ -70,6 +61,21 @@ class CockpitViewModel(
         if (autoTick) {
             startTicker()
         }
+    }
+
+    private fun resolveCompletionPersistence(
+        provided: FlightCompletionPersistence?,
+    ): FlightCompletionPersistence? {
+        if (provided != null) return provided
+        val logs = flightLogRepository ?: return null
+        val points = pointsRepository ?: return null
+        val settings = settingsRepository ?: return null
+        return FlightCompletionPersistence(
+            flightLogRepository = logs,
+            pointsRepository = points,
+            settingsRepository = settings,
+            activeFlightSessionRepository = activeFlightSessionRepository,
+        )
     }
 
     private fun startTicker() {

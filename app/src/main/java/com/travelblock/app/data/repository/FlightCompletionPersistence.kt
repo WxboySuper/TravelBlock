@@ -56,17 +56,14 @@ class FlightCompletionPersistence(
             buildFlightLog(
                 request = request,
                 flightId = flightId,
-                destinationCode = destinationCode,
                 pointsEarned = resolvedPointsEarned,
-                endedAtMillis = endedAtMillis,
             ),
         )
         pointsRepository.insertTransaction(
             buildFlightPoints(
-                status = request.status,
+                request = request,
                 flightId = flightId,
                 pointsEarned = resolvedPointsEarned,
-                endedAtMillis = endedAtMillis,
             ),
         )
         if (request.tripBonus > 0) {
@@ -92,9 +89,7 @@ class FlightCompletionPersistence(
     private fun buildFlightLog(
         request: FlightCompletionRequest,
         flightId: String,
-        destinationCode: String,
         pointsEarned: Int,
-        endedAtMillis: Long,
     ): FlightLogEntity {
         val flight = request.flight
         val duration = request.focusedDuration?.toMinutes()?.toInt() ?: flight.durationMinutes
@@ -102,12 +97,12 @@ class FlightCompletionPersistence(
             id = flightId,
             flightNumber = flight.flightNumber,
             originCode = flight.origin.code,
-            destinationCode = destinationCode,
+            destinationCode = request.landedAirport?.code ?: flight.destination.code,
             durationMinutes = duration,
             distanceMiles = flight.distanceMiles,
             status = request.status.name,
             startedAt = flight.startedAt.toEpochMilli(),
-            endedAt = endedAtMillis,
+            endedAt = request.endedAt.toEpochMilli(),
             seat = flight.seat.label,
             pointsEarned = pointsEarned,
             focusObjective = flight.focusObjective,
@@ -118,15 +113,14 @@ class FlightCompletionPersistence(
     }
 
     private fun buildFlightPoints(
-        status: FlightLogStatus,
+        request: FlightCompletionRequest,
         flightId: String,
         pointsEarned: Int,
-        endedAtMillis: Long,
     ): PointsTransactionEntity = PointsTransactionEntity(
         id = flightId,
         amount = pointsEarned,
-        reason = if (status == FlightLogStatus.COMPLETED) "Completed flight" else "Diverted flight",
-        createdAt = endedAtMillis,
+        reason = if (request.status == FlightLogStatus.COMPLETED) "Completed flight" else "Diverted flight",
+        createdAt = request.endedAt.toEpochMilli(),
         relatedFlightId = flightId,
     )
 

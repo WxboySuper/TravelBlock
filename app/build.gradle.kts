@@ -25,27 +25,44 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Fixed key (not a secret) so every CI-built APK is signed the same way and
-    // installs as an in-place update over the previous one on the phone.
+    val releaseKeystorePath = providers.gradleProperty("androidKeystorePath")
+        .orElse(providers.environmentVariable("ANDROID_KEYSTORE_PATH"))
+        .orNull
+    val releaseKeystorePassword = providers.gradleProperty("androidKeystorePassword")
+        .orElse(providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD"))
+        .orNull
+    val releaseKeyAlias = providers.gradleProperty("androidKeyAlias")
+        .orElse(providers.environmentVariable("ANDROID_KEY_ALIAS"))
+        .orNull
+    val releaseKeyPassword = providers.gradleProperty("androidKeyPassword")
+        .orElse(providers.environmentVariable("ANDROID_KEY_PASSWORD"))
+        .orNull
+    val hasReleaseSigning = !releaseKeystorePath.isNullOrBlank() &&
+        !releaseKeystorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
     signingConfigs {
-        create("sideload") {
-            storeFile = file("keystore/travelblock-sideload.jks")
-            storePassword = "travelblock"
-            keyAlias = "travelblock"
-            keyPassword = "travelblock"
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
     buildTypes {
-        debug {
-            signingConfig = signingConfigs.getByName("sideload")
-        }
         release {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
     compileOptions {

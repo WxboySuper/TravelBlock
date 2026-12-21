@@ -78,7 +78,7 @@ fun buildFlightMapModel(
     )
 }
 
-private fun buildFlightProgressMapHtml(
+internal fun buildFlightProgressMapHtml(
     flightMap: FlightMapModel,
     originCode: String,
     destinationCode: String,
@@ -92,12 +92,19 @@ private fun buildFlightProgressMapHtml(
     val safeOrigin = originCode.escapeHtml()
     val safeDestination = destinationCode.escapeHtml()
     val safeProgressLabel = progressLabel.escapeHtml()
+    val canvasLabel = buildString {
+        append("Flight progress map from $safeOrigin to $safeDestination, ${progressPct}% complete")
+        if (safeProgressLabel.isNotBlank()) {
+            append(" ($safeProgressLabel)")
+        }
+    }
 
     return """
         <!doctype html>
-        <html>
+        <html lang="en">
         <head>
-          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+          <title>Flight progress map</title>
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
           <style>
             html, body, #map, #mapCanvas { height: 100%; margin: 0; padding: 0; background: #081522; }
             #map { position: relative; overflow: hidden; }
@@ -109,7 +116,7 @@ private fun buildFlightProgressMapHtml(
               z-index: 500;
               padding: 4px 8px;
               border-radius: 999px;
-              background: rgba(255,255,255,0.14);
+              background: rgba(6, 17, 29, 0.85);
               border: 1px solid rgba(255,255,255,0.28);
               color: #ffffff;
               font: 700 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
@@ -123,8 +130,20 @@ private fun buildFlightProgressMapHtml(
               z-index: 500;
               display: flex;
               justify-content: space-between;
+              align-items: center;
+              gap: 8px;
               color: #f4faff;
               font: 700 11px system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            }
+            .labels span {
+              padding: 3px 7px;
+              border-radius: 6px;
+              background: rgba(6, 17, 29, 0.85);
+              border: 1px solid rgba(255,255,255,0.24);
+              max-width: calc(50% - 4px);
+              overflow: hidden;
+              text-overflow: ellipsis;
+              white-space: nowrap;
             }
             .plane {
               width: 24px;
@@ -153,7 +172,7 @@ private fun buildFlightProgressMapHtml(
         </head>
         <body>
           <div id="map">
-            <canvas id="mapCanvas"></canvas>
+            <canvas id="mapCanvas" role="img" aria-label="${canvasLabel}">${canvasLabel}</canvas>
           </div>
           <div class="hud">${progressPct}% • ${safeProgressLabel}</div>
           <div class="labels"><span>${safeOrigin}</span><span>${safeDestination}</span></div>
@@ -182,6 +201,10 @@ private fun buildFlightProgressMapHtml(
             }
 
             function drawTextFallback(message) {
+              if (canvas) {
+                canvas.setAttribute('aria-label', message);
+                canvas.textContent = message;
+              }
               if (!ctx || !canvas) {
                 if (mapEl) {
                   mapEl.style.display = 'flex';

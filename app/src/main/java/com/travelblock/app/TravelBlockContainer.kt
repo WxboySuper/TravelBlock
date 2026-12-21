@@ -64,6 +64,7 @@ class TravelBlockContainer(
     val airportRepository: DefaultAirportRepository by lazy {
         DefaultAirportRepository(
             airportProvider = { AirportAssetDataSource(appContext).loadAirports() },
+            preloadAsync = true,
         )
     }
 

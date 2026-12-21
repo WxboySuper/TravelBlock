@@ -25,10 +25,11 @@ class SettingsViewModel(
     var uiState by mutableStateOf(SettingsUiState())
         private set
 
-    private val allAirports: List<Airport> by lazy { airportRepository.getAllAirports() }
+    private var allAirports: List<Airport> = emptyList()
 
     init {
         viewModelScope.launch {
+            allAirports = airportRepository.awaitAirports()
             settingsRepository.settings.collect { settings ->
                 uiState = uiState.copy(
                     settings = settings,

@@ -191,7 +191,7 @@ private suspend fun restoreArrivedFlight(flight: ActiveFlight, runtime: TravelBl
             flight = flight,
             pointsEarned = FlightRewardCalculator.completedReward(flight) +
                 if (flight.isItinerary) com.travelblock.app.domain.engine.ItineraryRewards.completionBonus(flight.itineraryFocusMinutes) else 0,
-            routeAirports = runtime.container.airportRepository.getAllAirports(),
+            routeAirports = runtime.container.airportRepository.awaitAirports(),
         ),
     )
 }

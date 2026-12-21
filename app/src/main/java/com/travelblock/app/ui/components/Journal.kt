@@ -1,17 +1,14 @@
 package com.travelblock.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -133,24 +130,11 @@ fun Kicker(text: String, modifier: Modifier = Modifier, color: Color = WarmGray)
 }
 
 @Composable
-fun SheetHandle(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Box(Modifier.height(5.dp).width(44.dp).background(Sand, RoundedCornerShape(50)))
-    }
-}
-
-
-@Composable
 fun MetricColumn(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Kicker(label)
         Text(value, style = MaterialTheme.typography.titleLarge, color = Ink)
     }
-}
-
-@Composable
-fun MetricRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) { content() }
 }
 
 val JournalBackground: Color get() = Cream

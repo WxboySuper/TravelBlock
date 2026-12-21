@@ -458,47 +458,6 @@ private fun GateSequenceRow(
     }
 }
 
-@Composable
-fun CheckInCounterHeader(
-    flightNumber: String,
-    modifier: Modifier = Modifier,
-) {
-    PaperCard(modifier = modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Check-in counter",
-                style = MaterialTheme.typography.titleMedium,
-                color = DuskBlue,
-            )
-            StampPill(text = flightNumber)
-        }
-    }
-}
-
-@Composable
-fun PerforatedDivider(
-    modifier: Modifier = Modifier,
-    color: Color = Sand,
-) {
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(2.dp),
-    ) {
-        drawLine(
-            color = color,
-            start = Offset(0f, size.height / 2),
-            end = Offset(size.width, size.height / 2),
-            strokeWidth = 2f,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f),
-        )
-    }
-}
-
 /** A rubber-stamp style status mark that eases onto the ticket. */
 @Composable
 fun BoardingPassStatusStamp(

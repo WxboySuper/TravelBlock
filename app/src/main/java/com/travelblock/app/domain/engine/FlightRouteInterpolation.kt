@@ -1,7 +1,5 @@
 package com.travelblock.app.domain.engine
 
-import com.travelblock.app.domain.model.ActiveFlight
-import com.travelblock.app.domain.model.FlightMapModel
 import com.travelblock.app.domain.model.GeoPoint
 import kotlin.math.acos
 import kotlin.math.cos
@@ -10,23 +8,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 object FlightRouteInterpolation {
-    fun mapModelForFlight(
-        activeFlight: ActiveFlight,
-        progress: Double,
-        sampleCount: Int = 32,
-    ): FlightMapModel {
-        val route = buildRoute(
-            origin = GeoPoint(activeFlight.origin.latitude, activeFlight.origin.longitude),
-            destination = GeoPoint(activeFlight.destination.latitude, activeFlight.destination.longitude),
-            sampleCount = sampleCount,
-        )
-        return FlightMapModel(
-            route = route,
-            aircraftPosition = interpolate(route.first(), route.last(), progress),
-            progress = progress.coerceIn(0.0, 1.0),
-        )
-    }
-
     fun buildRoute(
         origin: GeoPoint,
         destination: GeoPoint,

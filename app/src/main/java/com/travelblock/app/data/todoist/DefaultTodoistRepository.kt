@@ -54,39 +54,64 @@ class DefaultTodoistRepository(
     override suspend fun loadTasks(forceRefresh: Boolean): TodoistResult<List<TodoistTask>> {
         val token = tokenStore.token.first()
             ?: return TodoistResult.Failure("Connect Todoist in Settings.")
-        val cachedAt = cachedAtMillis
-        if (!forceRefresh && cachedAt != null) {
-            val ageMillis = nowMillis() - cachedAt
-            if (ageMillis in 0 until cacheTtlMillis) {
-                return TodoistResult.Success(cachedTasks)
-            }
+        if (shouldUseFreshCache(forceRefresh)) {
+            return TodoistResult.Success(cachedTasks)
         }
         return try {
-            val duePath = taskFilterPath("today | overdue")
-            val (projectsResponse, allResponse, dueResponse) = coroutineScope {
-                val projectsDeferred = async { http.request(TodoistHttpRequest("projects", token, "GET")) }
-                val allDeferred = async { http.request(TodoistHttpRequest("tasks?limit=50", token, "GET")) }
-                val dueDeferred = async { http.request(TodoistHttpRequest(duePath, token, "GET")) }
-                Triple(projectsDeferred.await(), allDeferred.await(), dueDeferred.await())
-            }
-            if (projectsResponse.code !in 200..299) return TodoistResult.Failure(mapTodoistStatus(projectsResponse.code))
-            if (allResponse.code !in 200..299) return TodoistResult.Failure(mapTodoistStatus(allResponse.code))
-            if (dueResponse.code !in 200..299) return TodoistResult.Failure(mapTodoistStatus(dueResponse.code))
-            val projects = TodoistParser.parseProjects(projectsResponse.body)
-            val all = TodoistParser.parseTasks(allResponse.body, projects).tasks
-            val dueIds = TodoistParser.parseTasks(dueResponse.body, projects).tasks.map { it.id }.toSet()
-            val sorted = all.distinctBy { it.id }.sortedWith(
-                compareByDescending<TodoistTask> { it.id in dueIds }.thenBy { it.content.lowercase() },
-            ).take(MAX_TASKS)
-            cachedTasks = sorted
-            cachedAtMillis = nowMillis()
-            TodoistResult.Success(sorted)
+            fetchAndCacheTasks(token)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             if (cachedTasks.isNotEmpty()) TodoistResult.Success(cachedTasks)
             else TodoistResult.Failure(mapTodoistFailure(error))
         }
+    }
+
+    private fun shouldUseFreshCache(forceRefresh: Boolean): Boolean {
+        if (forceRefresh) return false
+        val cachedAt = cachedAtMillis ?: return false
+        return nowMillis() - cachedAt in 0 until cacheTtlMillis
+    }
+
+    private suspend fun fetchAndCacheTasks(token: String): TodoistResult<List<TodoistTask>> {
+        val (projectsResponse, allResponse, dueResponse) = fetchTaskResponses(token)
+        val result = parseTaskResponses(projectsResponse, allResponse, dueResponse)
+        if (result is TodoistResult.Success) {
+            cachedTasks = result.value
+            cachedAtMillis = nowMillis()
+        }
+        return result
+    }
+
+    private suspend fun fetchTaskResponses(
+        token: String,
+    ): Triple<TodoistHttpResponse, TodoistHttpResponse, TodoistHttpResponse> {
+        val duePath = taskFilterPath("today | overdue")
+        return coroutineScope {
+            val projectsDeferred = async { http.request(TodoistHttpRequest("projects", token, "GET")) }
+            val allDeferred = async { http.request(TodoistHttpRequest("tasks?limit=50", token, "GET")) }
+            val dueDeferred = async { http.request(TodoistHttpRequest(duePath, token, "GET")) }
+            Triple(projectsDeferred.await(), allDeferred.await(), dueDeferred.await())
+        }
+    }
+
+    private fun parseTaskResponses(
+        projectsResponse: TodoistHttpResponse,
+        allResponse: TodoistHttpResponse,
+        dueResponse: TodoistHttpResponse,
+    ): TodoistResult<List<TodoistTask>> {
+        val failedResponse = listOf(projectsResponse, allResponse, dueResponse)
+            .firstOrNull { it.code !in 200..299 }
+        if (failedResponse != null) {
+            return TodoistResult.Failure(mapTodoistStatus(failedResponse.code))
+        }
+        val projects = TodoistParser.parseProjects(projectsResponse.body)
+        val all = TodoistParser.parseTasks(allResponse.body, projects).tasks
+        val dueIds = TodoistParser.parseTasks(dueResponse.body, projects).tasks.map { it.id }.toSet()
+        val sorted = all.distinctBy { it.id }.sortedWith(
+            compareByDescending<TodoistTask> { it.id in dueIds }.thenBy { it.content.lowercase() },
+        ).take(MAX_TASKS)
+        return TodoistResult.Success(sorted)
     }
 
     override suspend fun completeTask(id: String): TodoistResult<Unit> {

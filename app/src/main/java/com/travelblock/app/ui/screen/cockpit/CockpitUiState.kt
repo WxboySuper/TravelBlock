@@ -3,7 +3,6 @@ package com.travelblock.app.ui.screen.cockpit
 import com.travelblock.app.domain.model.ActiveFlight
 import com.travelblock.app.domain.model.ActiveFlightStatus
 import com.travelblock.app.domain.model.DiversionSummary
-import com.travelblock.app.domain.model.FlightMapModel
 import java.time.LocalDateTime
 
 data class CockpitUiState(
@@ -15,7 +14,6 @@ data class CockpitUiState(
     val milesFlownLabel: String = "0 mi",
     val milesRemainingLabel: String = "0 mi",
     val totalDistanceLabel: String = "0 mi",
-    val flightMap: FlightMapModel? = null,
     val estimatedArrival: LocalDateTime? = null,
     val showDivertDialog: Boolean = false,
     val diversionSummary: DiversionSummary? = null,

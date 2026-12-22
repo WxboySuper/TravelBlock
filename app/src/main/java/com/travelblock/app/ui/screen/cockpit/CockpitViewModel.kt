@@ -16,7 +16,6 @@ import com.travelblock.app.data.settings.UserSettings
 import com.travelblock.app.domain.engine.ActiveFlightProgress
 import com.travelblock.app.domain.engine.ActiveFlightSnapshot
 import com.travelblock.app.domain.engine.DiversionEngine
-import com.travelblock.app.domain.engine.FlightRouteInterpolation
 import com.travelblock.app.domain.engine.FlightRewardCalculator
 import com.travelblock.app.domain.engine.ItineraryRewards
 import com.travelblock.app.domain.engine.AirportRouteEngine
@@ -26,7 +25,6 @@ import com.travelblock.app.domain.model.ActiveFlight
 import com.travelblock.app.domain.model.ActiveFlightStatus
 import com.travelblock.app.domain.model.Airport
 import com.travelblock.app.domain.model.DiversionSummary
-import com.travelblock.app.domain.model.FlightItinerary
 import java.time.Clock
 import java.time.Duration
 import java.time.LocalDateTime
@@ -289,10 +287,6 @@ class CockpitViewModel(
             milesFlownLabel = snapshot.milesFlown.toMilesLabel(),
             milesRemainingLabel = snapshot.milesRemaining.toMilesLabel(),
             totalDistanceLabel = distanceMiles.toMilesLabel(),
-            flightMap = FlightRouteInterpolation.mapModelForFlight(
-                activeFlight = this,
-                progress = snapshot.progress,
-            ),
             estimatedArrival = LocalDateTime.ofInstant(plannedArrivalAt, zoneId),
         )
     }

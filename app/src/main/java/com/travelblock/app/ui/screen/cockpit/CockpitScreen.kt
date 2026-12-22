@@ -137,6 +137,7 @@ private fun TravelBlockContainer.cockpitViewModelFactory(
     activeFlightSessionRepository = activeFlightSessionRepository,
     airports = airportRepository.getAllAirports(),
     onPrepareForLanding = actions.onPrepareForLanding,
+    flightCompletionPersistence = flightCompletionPersistence,
 )
 
 @Composable

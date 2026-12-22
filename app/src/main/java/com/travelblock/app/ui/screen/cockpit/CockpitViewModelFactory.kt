@@ -3,6 +3,7 @@ package com.travelblock.app.ui.screen.cockpit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.travelblock.app.data.repository.ActiveFlightSessionRepository
+import com.travelblock.app.data.repository.FlightCompletionPersistence
 import com.travelblock.app.data.repository.FlightLogRepository
 import com.travelblock.app.data.repository.PointsRepository
 import com.travelblock.app.data.settings.SettingsRepository
@@ -21,6 +22,7 @@ class CockpitViewModelFactory(
     private val activeFlightSessionRepository: ActiveFlightSessionRepository? = null,
     private val airports: List<Airport> = emptyList(),
     private val onPrepareForLanding: () -> Unit = {},
+    private val flightCompletionPersistence: FlightCompletionPersistence? = null,
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(CockpitViewModel::class.java)) {
@@ -36,6 +38,7 @@ class CockpitViewModelFactory(
                 airports = airports,
                 onPrepareForLanding = onPrepareForLanding,
                 autoTick = true,
+                flightCompletionPersistence = flightCompletionPersistence,
             ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

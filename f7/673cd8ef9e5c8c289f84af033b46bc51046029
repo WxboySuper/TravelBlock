@@ -1,0 +1,19 @@
+app/src/main/java/com/travelblock/app/ui/components/TravelRitual.kt
+  s_9fe88ebac7e9f6::t_7d64bb0bd45036 56,130,155-178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f7673cd8ef9e5c8c289f84af033b46bc51046029",
+  "prompts": {},
+  "sessions": {
+    "s_9fe88ebac7e9f6": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d64b2c618ffeAkDTYT4b6kgI2w",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+app/src/test/java/com/travelblock/app/data/AirportLoadingOptimizationTest.kt
+  s_c181fce5227b0f::t_7028fd8a54020a 113,141,144-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "18189b231684aa4b8c0024e22af56ae4a0a4c15e",
+  "prompts": {},
+  "sessions": {
+    "s_c181fce5227b0f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3657d577-c888-4f53-a282-c4faeb903254",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

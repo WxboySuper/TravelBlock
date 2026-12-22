@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,7 +45,7 @@ import com.travelblock.app.ui.theme.WarmGray
 
 /** What the planner needs from the screen: ask for options, and book the one the traveller taps. */
 data class TripPlannerHomeActions(
-    val options: (TripWish) -> List<TripSuggestion> = { emptyList() },
+    val options: suspend (TripWish) -> List<TripSuggestion> = { emptyList() },
     val onPlan: (TripSuggestion) -> Unit = {},
 )
 
@@ -65,7 +66,10 @@ fun TripPlannerPanel(origin: Airport?, visitedCount: Int, actions: TripPlannerHo
     var major by remember { mutableStateOf(false) }
     var custom by remember { mutableStateOf<CustomTrip?>(null) }
     var askCustom by remember { mutableStateOf(false) }
-    val options = remember(minutes, hubs, major, custom, origin?.code, visitedCount) { actions.options(TripWish(minutes, hubs, major, layoversCountAgainstTime = custom?.landBy == true)) }
+    val wish = TripWish(minutes, hubs, major, layoversCountAgainstTime = custom?.landBy == true)
+    val options by produceState<List<TripSuggestion>?>(initialValue = null, wish, origin?.code, visitedCount) {
+        value = actions.options(wish)
+    }
     PaperCard(Modifier.padding(horizontal = 14.dp).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Kicker("Trip planner", color = DuskBlue)
@@ -76,10 +80,13 @@ fun TripPlannerPanel(origin: Airport?, visitedCount: Int, actions: TripPlannerHo
             }
             PlannerCheck("Connect through hubs", "A small airport flies through its regional hub first", hubs) { hubs = it }
             PlannerCheck("Major airports only", "Pick a big-city destination", major) { major = it }
-            if (options.isEmpty()) {
+            val currentOptions = options
+            if (currentOptions == null) {
+                Text("Finding trips...", style = MaterialTheme.typography.bodyMedium, color = WarmGray)
+            } else if (currentOptions.isEmpty()) {
                 Text("Nothing fits that time from here. Try a longer one, or untick major airports.", style = MaterialTheme.typography.bodyMedium, color = WarmGray)
             }
-            options.forEach { OptionCard(it) { actions.onPlan(it) } }
+            currentOptions.orEmpty().forEach { OptionCard(it) { actions.onPlan(it) } }
         }
     }
     if (askCustom) CustomTripDialog(onDismiss = { askCustom = false }, onConfirm = { trip -> custom = trip; minutes = trip.minutes; askCustom = false })

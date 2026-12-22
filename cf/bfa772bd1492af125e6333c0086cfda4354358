@@ -1,0 +1,22 @@
+app/src/test/java/com/travelblock/app/data/AirportLoadingOptimizationTest.kt
+  s_c181fce5227b0f::t_44e2455aa010fe 142
+app/src/main/java/com/travelblock/app/data/repository/DefaultAirportRepository.kt
+  s_c181fce5227b0f::t_394be44d6ac705 28,30,48,53
+  s_c181fce5227b0f::t_44e2455aa010fe 31,49,60,63,68,74,103-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cfbfa772bd1492af125e6333c0086cfda4354358",
+  "prompts": {},
+  "sessions": {
+    "s_c181fce5227b0f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3657d577-c888-4f53-a282-c4faeb903254",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

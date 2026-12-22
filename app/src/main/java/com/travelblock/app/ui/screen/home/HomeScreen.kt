@@ -115,7 +115,7 @@ fun HomeScreen(
         onRebookLastFlight = { viewModel.createRebookDraft()?.let(onStartQuickFlight) },
         onLoadMoreRoutes = viewModel::loadMoreRoutes,
         planner = TripPlannerHomeActions(
-            options = viewModel::tripOptions,
+            options = viewModel::loadTripOptions,
             onPlan = { suggestion -> onBookSelectedRoute(viewModel.draftFor(suggestion)) },
         ),
     )

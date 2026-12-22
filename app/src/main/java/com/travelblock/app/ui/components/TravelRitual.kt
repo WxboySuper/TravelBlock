@@ -127,7 +127,7 @@ fun BookingProgressRail(
     ) {
         Box(Modifier.fillMaxWidth().height(dot)) {
             Canvas(Modifier.fillMaxWidth().height(dot)) {
-                drawProgressTrack(count = steps.size, currentIndex = currentIndex)
+                drawProgressTrack(steps, currentStep)
             }
             Row(Modifier.fillMaxWidth().height(dot)) {
                 steps.forEachIndexed { index, _ ->
@@ -137,22 +137,28 @@ fun BookingProgressRail(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth()) {
-            steps.forEachIndexed { index, step ->
-                val active = index == currentIndex
-                Text(
-                    text = step.label,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (active) Ink else WarmGray,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
+        ProgressLabels(steps, currentStep)
+    }
+}
+
+@Composable
+private fun ProgressLabels(steps: List<BookingFlowStep>, currentStep: BookingFlowStep) {
+    Row(Modifier.fillMaxWidth()) {
+        steps.forEach { step ->
+            Text(
+                text = step.label,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (step == currentStep) Ink else WarmGray,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
     }
 }
 
-private fun DrawScope.drawProgressTrack(count: Int, currentIndex: Int) {
+private fun DrawScope.drawProgressTrack(steps: List<BookingFlowStep>, currentStep: BookingFlowStep) {
+    val count = steps.size
+    val currentIndex = steps.indexOf(currentStep)
     fun centerX(i: Int) = size.width * (i + 0.5f) / count
     val y = size.height / 2
     // Upcoming stretch: dotted.

@@ -8,7 +8,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 class TodoistApi(private val baseUrl: String = API_BASE_URL) : TodoistHttpClient {
     override suspend fun request(request: TodoistHttpRequest): TodoistHttpResponse =
         withContext(Dispatchers.IO) {
-            val connection = URL(baseUrl + request.path).openConnection() as HttpURLConnection
+            val connection = URI.create(baseUrl + request.path).toURL().openConnection() as HttpURLConnection
             try {
                 connection.requestMethod = request.method
                 connection.connectTimeout = TIMEOUT_MILLIS

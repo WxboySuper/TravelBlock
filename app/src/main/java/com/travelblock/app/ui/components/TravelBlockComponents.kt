@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Flight
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -45,18 +44,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.travelblock.app.domain.model.Airport
 import com.travelblock.app.domain.model.BoardingPass
 import com.travelblock.app.ui.theme.Cream
 import com.travelblock.app.ui.theme.DuskBlue
 import com.travelblock.app.ui.theme.Ink
-import com.travelblock.app.ui.theme.Lamp
 import com.travelblock.app.ui.theme.Marigold
-import com.travelblock.app.ui.theme.Paper
 import com.travelblock.app.ui.theme.Sage
 import com.travelblock.app.ui.theme.Sand
 import com.travelblock.app.ui.theme.SoftSky
-import com.travelblock.app.ui.theme.Terracotta
 import com.travelblock.app.ui.theme.TicketWhite
 import com.travelblock.app.ui.theme.WarmGray
 import java.time.format.DateTimeFormatter
@@ -71,13 +66,6 @@ enum class StatusTone {
 
 data class BoardingPassThemeStyle(
     val ticketHeaderColor: Color,
-)
-
-data class RoutePreviewDetails(
-    val originCode: String,
-    val destinationCode: String,
-    val distanceMiles: Double,
-    val durationMinutes: Int,
 )
 
 data class EmptyStateContent(
@@ -212,14 +200,6 @@ fun SectionHeader(
 }
 
 @Composable
-fun PointsPill(
-    points: Int,
-    modifier: Modifier = Modifier,
-) {
-    StampPill(text = "$points pts", modifier = modifier)
-}
-
-@Composable
 fun StatusChip(
     text: String,
     modifier: Modifier = Modifier,
@@ -238,91 +218,6 @@ fun StatusChip(
             style = MaterialTheme.typography.labelMedium,
             color = colors.content,
         )
-    }
-}
-
-/** Simple schematic of a route (curved line with the plane on it). The live map lives in [TravelMap]. */
-@Composable
-fun RoutePreviewMap(
-    route: RoutePreviewDetails,
-    modifier: Modifier = Modifier,
-    progress: Float? = null,
-    dark: Boolean = false,
-) {
-    val clampedProgress = progress?.coerceIn(0f, 1f)
-    val surfaceColor = if (dark) Color(0xFF1E2740) else Paper
-    val lineColor = if (dark) Lamp else Terracotta
-    val textColor = if (dark) Cream else Ink
-    val mutedColor = if (dark) Sand else WarmGray
-    val borderColor = if (dark) Color(0xFF34405F) else Sand
-
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = surfaceColor,
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.dp, borderColor),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Kicker("Route", color = mutedColor)
-                    Text(
-                        text = "${route.durationMinutes} min  /  ${route.distanceMiles.roundToInt()} mi",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = textColor,
-                    )
-                }
-                if (clampedProgress != null) {
-                    Text(
-                        text = "${(clampedProgress * 100).roundToInt()}% flown",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = lineColor,
-                    )
-                }
-            }
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(84.dp),
-            ) {
-                val start = Offset(14.dp.toPx(), size.height * 0.78f)
-                val control = Offset(size.width * 0.50f, -size.height * 0.15f)
-                val end = Offset(size.width - 14.dp.toPx(), size.height * 0.78f)
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(start.x, start.y)
-                    quadraticTo(control.x, control.y, end.x, end.y)
-                }
-                drawPath(
-                    path = path,
-                    color = lineColor.copy(alpha = 0.7f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 3.dp.toPx(),
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 18f), 0f),
-                    ),
-                )
-                drawCircle(textColor, radius = 6.dp.toPx(), center = start)
-                drawCircle(textColor, radius = 6.dp.toPx(), center = end)
-                val t = clampedProgress ?: 0.5f
-                val x = (1 - t) * (1 - t) * start.x + 2 * (1 - t) * t * control.x + t * t * end.x
-                val y = (1 - t) * (1 - t) * start.y + 2 * (1 - t) * t * control.y + t * t * end.y
-                drawCircle(lineColor, radius = 11.dp.toPx(), center = Offset(x, y))
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(route.originCode, style = MaterialTheme.typography.headlineSmall, color = textColor)
-                Text(route.destinationCode, style = MaterialTheme.typography.headlineSmall, color = textColor)
-            }
-        }
     }
 }
 
@@ -640,16 +535,4 @@ private fun statusColors(tone: StatusTone): ChipColors {
             border = Sand,
         )
     }
-}
-
-fun airportLocationLabel(airport: Airport): String {
-    return listOfNotNull(
-        airport.city.takeIf { it.isNotBlank() },
-        airport.stateOrRegion?.takeIf { it.isNotBlank() },
-    ).joinToString(", ").ifBlank { airport.country }
-}
-
-@Composable
-internal fun SoftDivider(modifier: Modifier = Modifier) {
-    HorizontalDivider(modifier = modifier, color = Sand)
 }

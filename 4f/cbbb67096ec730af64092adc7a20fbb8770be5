@@ -1,0 +1,43 @@
+app/src/main/java/com/travelblock/app/ui/FlightSessionRestore.kt
+  s_c181fce5227b0f::t_a43535f9e1826b 92
+app/src/main/java/com/travelblock/app/TravelBlockContainer.kt
+  s_c181fce5227b0f::t_a43535f9e1826b 68
+app/src/main/java/com/travelblock/app/data/repository/DefaultAirportRepository.kt
+  s_c181fce5227b0f::t_a43535f9e1826b 6-15,20-21,23-49,52-63,68,72-75,78,82-115
+app/src/main/java/com/travelblock/app/ui/screen/onboarding/OnboardingScreen.kt
+  s_c181fce5227b0f::t_a43535f9e1826b 25,77-81
+app/src/main/java/com/travelblock/app/data/local/AirportJsonParser.kt
+  s_c181fce5227b0f::t_a43535f9e1826b 4-16,18,21-32,37,41-71,74-138,141-165,168-174,177
+app/build.gradle.kts
+  s_c181fce5227b0f::t_a43535f9e1826b 1-8,100-161
+app/src/main/java/com/travelblock/app/ui/screen/home/HomeViewModel.kt
+  s_c181fce5227b0f::t_a43535f9e1826b 146-155,160
+app/src/main/java/com/travelblock/app/data/local/AirportAssetDataSource.kt
+  s_c181fce5227b0f::t_a43535f9e1826b 12-13
+app/src/main/java/com/travelblock/app/ui/screen/settings/SettingsViewModel.kt
+  s_c181fce5227b0f::t_a43535f9e1826b 28,32
+app/src/main/assets/airports.json
+  s_c181fce5227b0f::t_a43535f9e1826b 1
+app/src/main/java/com/travelblock/app/ui/TravelBlockApp.kt
+  s_c181fce5227b0f::t_a43535f9e1826b 52,75,114,116,492-495,501,519-522,527
+app/src/main/java/com/travelblock/app/data/repository/AirportRepository.kt
+  s_c181fce5227b0f::t_a43535f9e1826b 5-6,9-23
+app/src/test/java/com/travelblock/app/data/AirportLoadingOptimizationTest.kt
+  s_c181fce5227b0f::t_a43535f9e1826b 1-340
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4fcbbb67096ec730af64092adc7a20fbb8770be5",
+  "prompts": {},
+  "sessions": {
+    "s_c181fce5227b0f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3657d577-c888-4f53-a282-c4faeb903254",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

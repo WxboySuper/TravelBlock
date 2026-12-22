@@ -5,19 +5,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.travelblock.app.data.database.FlightLogEntity
 import com.travelblock.app.data.database.FlightLogStatus
-import com.travelblock.app.data.database.PointsTransactionEntity
 import com.travelblock.app.data.repository.ActiveFlightSessionRepository
+import com.travelblock.app.data.repository.FlightCompletionPersistence
+import com.travelblock.app.data.repository.FlightCompletionRequest
 import com.travelblock.app.data.repository.FlightLogRepository
 import com.travelblock.app.data.repository.PointsRepository
 import com.travelblock.app.data.settings.SettingsRepository
-import com.travelblock.app.data.settings.AirportCode
 import com.travelblock.app.data.settings.UserSettings
 import com.travelblock.app.domain.engine.ActiveFlightProgress
 import com.travelblock.app.domain.engine.ActiveFlightSnapshot
 import com.travelblock.app.domain.engine.DiversionEngine
-import com.travelblock.app.domain.engine.FlightRouteInterpolation
 import com.travelblock.app.domain.engine.FlightRewardCalculator
 import com.travelblock.app.domain.engine.ItineraryRewards
 import com.travelblock.app.domain.engine.AirportRouteEngine
@@ -27,12 +25,10 @@ import com.travelblock.app.domain.model.ActiveFlight
 import com.travelblock.app.domain.model.ActiveFlightStatus
 import com.travelblock.app.domain.model.Airport
 import com.travelblock.app.domain.model.DiversionSummary
-import com.travelblock.app.domain.model.FlightItinerary
 import java.time.Clock
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.UUID
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -49,7 +45,10 @@ class CockpitViewModel(
     private val airports: List<Airport> = emptyList(),
     private val onPrepareForLanding: () -> Unit = {},
     autoTick: Boolean = false,
+    flightCompletionPersistence: FlightCompletionPersistence? = null,
 ) : ViewModel() {
+    private val completionPersistence: FlightCompletionPersistence? =
+        resolveCompletionPersistence(flightCompletionPersistence)
     var uiState by mutableStateOf(activeFlight.toUiState())
         private set
     private var resultSaved = false
@@ -60,6 +59,21 @@ class CockpitViewModel(
         if (autoTick) {
             startTicker()
         }
+    }
+
+    private fun resolveCompletionPersistence(
+        provided: FlightCompletionPersistence?,
+    ): FlightCompletionPersistence? {
+        if (provided != null) return provided
+        val logs = flightLogRepository ?: return null
+        val points = pointsRepository ?: return null
+        val settings = settingsRepository ?: return null
+        return FlightCompletionPersistence(
+            flightLogRepository = logs,
+            pointsRepository = points,
+            settingsRepository = settings,
+            activeFlightSessionRepository = activeFlightSessionRepository,
+        )
     }
 
     private fun startTicker() {
@@ -113,9 +127,10 @@ class CockpitViewModel(
     private fun saveCompletedArrival(flight: ActiveFlight) {
         val bonus = if (flight.isItinerary) ItineraryRewards.completionBonus(flight.itineraryFocusMinutes) else 0
         saveResult(
-            FlightResultRequest(
+            FlightCompletionRequest(
                 flight = flight,
                 status = FlightLogStatus.COMPLETED,
+                endedAt = clock.instant(),
                 pointsEarned = FlightRewardCalculator.completedReward(flight),
                 tripBonus = bonus,
             ),
@@ -124,17 +139,15 @@ class CockpitViewModel(
 
     private fun beginLayover(flight: ActiveFlight) {
         val earned = FlightRewardCalculator.completedReward(flight)
-        val breakMinutes = flight.breakAfterLeg(flight.itineraryLegIndex)
-        val layoverFlight = flight.copy(
-            status = ActiveFlightStatus.Layover,
-            itineraryPointsEarned = flight.itineraryPointsEarned + earned,
-            layoverEndsAtEpochMillis = clock.millis() + Duration.ofMinutes(breakMinutes.toLong()).toMillis(),
-        )
+        val endedAt = clock.instant()
+        val layoverFlight = completionPersistence?.createLayoverSession(flight, earned, endedAt)
+            ?: FlightCompletionPersistence.createLayoverSession(flight, earned, endedAt)
         uiState = layoverFlight.toUiState(ActiveFlightStatus.Layover)
         saveResult(
-            FlightResultRequest(
+            FlightCompletionRequest(
                 flight = flight,
                 status = FlightLogStatus.COMPLETED,
+                endedAt = endedAt,
                 pointsEarned = earned,
                 sessionAfter = layoverFlight,
             ),
@@ -233,9 +246,10 @@ class CockpitViewModel(
                 diversionSummary = diversionSummary,
             )
         saveResult(
-            FlightResultRequest(
+            FlightCompletionRequest(
                 flight = flight,
                 status = FlightLogStatus.DIVERTED,
+                endedAt = clock.instant(),
                 pointsEarned = pointsEarned,
                 focusedDuration = snapshot.elapsed,
                 landedAirport = diversionSummary.diversionAirport,
@@ -243,106 +257,11 @@ class CockpitViewModel(
         )
     }
 
-    private fun saveResult(result: FlightResultRequest) {
-        if (flightLogRepository == null) return
-        if (pointsRepository == null) return
-        if (settingsRepository == null) return
+    private fun saveResult(request: FlightCompletionRequest) {
+        val persistence = completionPersistence ?: return
         if (resultSaved) return
         resultSaved = true
-        viewModelScope.launch { persistResult(result) }
-    }
-
-    private suspend fun persistResult(result: FlightResultRequest) {
-        val flight = result.flight
-        val status = result.status
-        val flightLogs = flightLogRepository ?: return
-        val points = pointsRepository ?: return
-        val settings = settingsRepository ?: return
-        val resolvedPointsEarned = result.pointsEarned ?: when (status) {
-            FlightLogStatus.COMPLETED -> FlightRewardCalculator.completedReward(flight)
-            FlightLogStatus.DIVERTED -> 0
-        }
-        val flightId = UUID.nameUUIDFromBytes(
-            "${flight.flightNumber}:${flight.startedAt.toEpochMilli()}".toByteArray(),
-        ).toString()
-        val endedAt = clock.instant()
-        flightLogs.insertFlightLog(buildFlightLog(result, flightId, resolvedPointsEarned, endedAt.toEpochMilli()))
-        points.insertTransaction(buildFlightPoints(result, flightId, resolvedPointsEarned, endedAt.toEpochMilli()))
-        saveTripBonus(points, result, flightId, endedAt.toEpochMilli())
-        saveArrivalAirport(settings, result, flight)
-        saveSessionAfterResult(result.sessionAfter)
-    }
-
-    private fun buildFlightLog(
-        result: FlightResultRequest,
-        flightId: String,
-        pointsEarned: Int,
-        endedAtMillis: Long,
-    ): FlightLogEntity {
-        val flight = result.flight
-        val duration = result.focusedDuration?.toMinutes()?.toInt() ?: flight.durationMinutes
-        return FlightLogEntity(
-            id = flightId,
-            flightNumber = flight.flightNumber,
-            originCode = flight.origin.code,
-            destinationCode = result.landedAirport?.code ?: flight.destination.code,
-            durationMinutes = duration,
-            distanceMiles = flight.distanceMiles,
-            status = result.status.name,
-            startedAt = flight.startedAt.toEpochMilli(),
-            endedAt = endedAtMillis,
-            seat = flight.seat.label,
-            pointsEarned = pointsEarned,
-            focusObjective = flight.focusObjective,
-            focusTag = flight.focusTag,
-            todoistTaskId = flight.todoistTaskId,
-            todoistTaskContent = flight.todoistTaskContent,
-        )
-    }
-
-    private suspend fun buildFlightPoints(
-        result: FlightResultRequest,
-        flightId: String,
-        pointsEarned: Int,
-        endedAtMillis: Long,
-    ) = PointsTransactionEntity(
-        id = flightId,
-        amount = pointsEarned,
-        reason = if (result.status == FlightLogStatus.COMPLETED) "Completed flight" else "Diverted flight",
-        createdAt = endedAtMillis,
-        relatedFlightId = flightId,
-    )
-
-    private suspend fun saveTripBonus(
-        points: PointsRepository,
-        result: FlightResultRequest,
-        flightId: String,
-        endedAtMillis: Long,
-    ) {
-        if (result.tripBonus <= 0) return
-        points.insertTransaction(
-            PointsTransactionEntity(
-                id = "$flightId-trip-bonus",
-                amount = result.tripBonus,
-                reason = "Completed long-haul trip",
-                createdAt = endedAtMillis,
-                relatedFlightId = flightId,
-            ),
-        )
-    }
-
-    private suspend fun saveArrivalAirport(
-        settings: SettingsRepository,
-        result: FlightResultRequest,
-        flight: ActiveFlight,
-    ) {
-        if (result.status !in setOf(FlightLogStatus.COMPLETED, FlightLogStatus.DIVERTED)) return
-        settings.setCurrentAirportCode(AirportCode(result.landedAirport?.code ?: flight.destination.code))
-    }
-
-    private suspend fun saveSessionAfterResult(sessionAfter: ActiveFlight?) {
-        if (sessionAfter != null) activeFlightSessionRepository?.saveActiveFlight(sessionAfter)
-        else activeFlightSessionRepository?.clearActiveFlight()
+        viewModelScope.launch { persistence.persist(request) }
     }
 
     private fun ActiveFlight?.toUiState(
@@ -368,21 +287,7 @@ class CockpitViewModel(
             milesFlownLabel = snapshot.milesFlown.toMilesLabel(),
             milesRemainingLabel = snapshot.milesRemaining.toMilesLabel(),
             totalDistanceLabel = distanceMiles.toMilesLabel(),
-            flightMap = FlightRouteInterpolation.mapModelForFlight(
-                activeFlight = this,
-                progress = snapshot.progress,
-            ),
             estimatedArrival = LocalDateTime.ofInstant(plannedArrivalAt, zoneId),
         )
     }
 }
-
-private data class FlightResultRequest(
-    val flight: ActiveFlight,
-    val status: FlightLogStatus,
-    val pointsEarned: Int? = null,
-    val focusedDuration: Duration? = null,
-    val landedAirport: Airport? = null,
-    val tripBonus: Int = 0,
-    val sessionAfter: ActiveFlight? = null,
-)

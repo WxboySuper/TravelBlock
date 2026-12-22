@@ -12,6 +12,7 @@ import com.travelblock.app.data.repository.DefaultActiveFlightSessionRepository
 import com.travelblock.app.data.repository.DefaultFlightLogRepository
 import com.travelblock.app.data.repository.DefaultPointsRepository
 import com.travelblock.app.data.repository.DefaultStoreRepository
+import com.travelblock.app.data.repository.FlightCompletionPersistence
 import com.travelblock.app.data.repository.FlightLogRepository
 import com.travelblock.app.data.repository.PointsRepository
 import com.travelblock.app.data.repository.StoreRepository
@@ -82,6 +83,15 @@ class TravelBlockContainer(
 
     val activeFlightSessionRepository: ActiveFlightSessionRepository by lazy {
         DefaultActiveFlightSessionRepository(database.activeFlightSessionDao())
+    }
+
+    val flightCompletionPersistence: FlightCompletionPersistence by lazy {
+        FlightCompletionPersistence(
+            flightLogRepository = flightLogRepository,
+            pointsRepository = pointsRepository,
+            settingsRepository = settingsRepository,
+            activeFlightSessionRepository = activeFlightSessionRepository,
+        )
     }
 
     val notificationHelper: NotificationHelper by lazy {

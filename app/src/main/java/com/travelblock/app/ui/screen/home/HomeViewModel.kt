@@ -19,7 +19,11 @@ import com.travelblock.app.domain.model.Airport
 import com.travelblock.app.domain.model.DraftFlightBooking
 import com.travelblock.app.domain.model.FlightRoute
 import com.travelblock.app.domain.model.RouteAvailabilityResult
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -31,6 +35,7 @@ class HomeViewModel(
     private val settingsRepository: SettingsRepository? = null,
     private val pointsRepository: PointsRepository? = null,
     private val flightLogRepository: FlightLogRepository? = null,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     var uiState by mutableStateOf(HomeUiState(isLoading = true))
         private set
@@ -83,10 +88,16 @@ class HomeViewModel(
         return route.toDraftBooking(durationMinutes)
     }
 
-    /** A few trips for this wish to choose from, built through real hubs. Cheap enough to ask on every tap. */
-    fun tripOptions(wish: TripWish): List<TripSuggestion> {
+    /** A few trips for this wish to choose from, built through real hubs off the main thread. */
+    suspend fun loadTripOptions(wish: TripWish): List<TripSuggestion> {
         val origin = uiState.currentAirport ?: return emptyList()
-        return TripSuggester.options(origin, airportRepository.getAllAirports(), wish.copy(visited = uiState.visitedAirports))
+        val visited = uiState.visitedAirports
+        return withContext(defaultDispatcher) {
+            ensureActive()
+            val options = TripSuggester.options(origin, airportRepository.getAllAirports(), wish.copy(visited = visited))
+            ensureActive()
+            options
+        }
     }
 
     fun draftFor(suggestion: TripSuggestion): DraftFlightBooking {

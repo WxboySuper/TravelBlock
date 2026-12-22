@@ -6,7 +6,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.HttpURLConnection
 import java.io.IOException
-import java.net.URL
+import java.net.URI
 
 data class UpdateInfo(
     val build: Int,
@@ -45,7 +45,7 @@ object UpdateChecker {
     }.getOrNull()
 
     suspend fun check(installedBuild: Int): UpdateInfo? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val connection = URL(ReleaseApi).openConnection() as HttpURLConnection
+        val connection = URI.create(ReleaseApi).toURL().openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 5_000
             connection.readTimeout = 5_000

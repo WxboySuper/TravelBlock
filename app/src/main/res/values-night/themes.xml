@@ -3,7 +3,5 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowBackground">@color/travelblock_night</item>
-        <item name="android:statusBarColor">@color/travelblock_night</item>
-        <item name="android:navigationBarColor">@color/travelblock_night</item>
     </style>
 </resources>

@@ -1,0 +1,21 @@
+app/src/main/java/com/travelblock/app/ui/components/TravelRitual.kt
+  s_c181fce5227b0f::t_bf69c289a84aad 56,130,155-178
+app/src/test/java/com/travelblock/app/domain/engine/FlightRouteInterpolationTest.kt
+  s_c181fce5227b0f::t_bf69c289a84aad 22-24,26-27,29-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0a5ce9877cb3ed2bd2aceed7d1a460713c3646e1",
+  "prompts": {},
+  "sessions": {
+    "s_c181fce5227b0f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3657d577-c888-4f53-a282-c4faeb903254",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

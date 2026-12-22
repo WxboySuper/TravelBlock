@@ -1,0 +1,75 @@
+app/src/main/java/com/travelblock/app/TravelBlockContainer.kt
+  s_12f9c1f5d36da8::t_86409ce37ff8e9 15,88-96
+app/src/main/java/com/travelblock/app/data/repository/FlightCompletionPersistence.kt
+  s_c181fce5227b0f::t_7f2ead625b1389 1-147
+app/src/main/java/com/travelblock/app/data/todoist/DefaultTodoistRepository.kt
+  s_12f9c1f5d36da8::t_3d9dda1439f995 3-5,15,22-23,27,38-40,49,54,57-59,61-63,70-116,126,137
+app/src/main/java/com/travelblock/app/data/todoist/TodoistApi.kt
+  s_12f9c1f5d36da8::t_465035023d2b95 11,19
+app/src/main/java/com/travelblock/app/domain/engine/ItineraryPlanner.kt
+  s_12f9c1f5d36da8::t_5d73d594fa831a 16-17,25-27,32,34,36,38,54-89,95-96,106-107,114-133,137-142,161,163,168,170,182-192
+app/src/main/java/com/travelblock/app/domain/engine/TripSuggester.kt
+  s_12f9c1f5d36da8::t_831cd9a78a2dd1 82
+app/src/main/java/com/travelblock/app/ui/FlightSessionRestore.kt
+  s_12f9c1f5d36da8::t_c398678b48104a 6,8,52-65,71-82,91
+app/src/main/java/com/travelblock/app/ui/components/TravelMap.kt
+  s_12f9c1f5d36da8::t_084fd2186e6518 35,134
+app/src/main/java/com/travelblock/app/ui/components/TravelRitual.kt
+  s_12f9c1f5d36da8::t_56ac0c852c8239 56,130,140-154,159-184
+app/src/main/java/com/travelblock/app/ui/screen/cockpit/CockpitScreen.kt
+  s_12f9c1f5d36da8::t_125773bbb709e3 140
+app/src/main/java/com/travelblock/app/ui/screen/cockpit/CockpitViewModel.kt
+  s_12f9c1f5d36da8::t_0746d9438e6112 10-11,48,50-51,64-78,130,133,142-144,147,150,249,252,260-261,264
+app/src/main/java/com/travelblock/app/ui/screen/cockpit/CockpitViewModelFactory.kt
+  s_12f9c1f5d36da8::t_4ce8023d5e628b 6,25,41
+app/src/main/java/com/travelblock/app/ui/screen/home/HomeScreen.kt
+  s_12f9c1f5d36da8::t_bf11ad5c5dcece 118
+app/src/main/java/com/travelblock/app/ui/screen/home/HomeViewModel.kt
+  s_12f9c1f5d36da8::t_9aa6cd2be195fc 22-24,26,38,91-92,94-100
+app/src/main/java/com/travelblock/app/ui/screen/home/HomeViewModelFactory.kt
+  s_12f9c1f5d36da8::t_445bad34b65990 9-10,17,22
+app/src/main/java/com/travelblock/app/ui/screen/home/TripPlannerPanel.kt
+  s_12f9c1f5d36da8::t_cafeac7b76b4e5 25,48,69-72,83-86,89
+app/src/main/java/com/travelblock/app/update/UpdateChecker.kt
+  s_12f9c1f5d36da8::t_5797313ff34134 9,48
+app/src/main/java/com/travelblock/app/util/LandingAlarmScheduler.kt
+  s_12f9c1f5d36da8::t_c253ca9aa4bfd7 8-9,118-131
+app/src/main/res/values/themes.xml
+  s_12f9c1f5d36da8::t_03231b6b8dbb7f 1
+app/src/test/java/com/travelblock/app/data/repository/FlightCompletionPersistenceTest.kt
+  s_c181fce5227b0f::t_9cda133347f30b 1-304
+app/src/test/java/com/travelblock/app/data/todoist/DefaultTodoistRepositoryTest.kt
+  s_12f9c1f5d36da8::t_66600e448b8003 3-6,9-11,15,17,19,48-196,210-247
+app/src/test/java/com/travelblock/app/domain/engine/FlightRouteInterpolationTest.kt
+  s_12f9c1f5d36da8::t_edf07d317893ea 22-24,26-27,29-31
+app/src/test/java/com/travelblock/app/domain/engine/ItineraryPlannerTest.kt
+  s_12f9c1f5d36da8::t_b2d5a3f0803385 97-136
+app/src/test/java/com/travelblock/app/domain/engine/TripSuggesterTest.kt
+  s_12f9c1f5d36da8::t_8f5a8d416e6e3b 3,5-7,65-137
+app/src/test/java/com/travelblock/app/ui/screen/home/HomeViewModelTest.kt
+  s_12f9c1f5d36da8::t_71f5f84296f8f9 7-8,12-13,17-19,23,127-184,186-189,226-227,237-238
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5e5249d51692f53fa9047f6d1932a529ab27ea8c",
+  "prompts": {},
+  "sessions": {
+    "s_12f9c1f5d36da8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c59c54ab-02d1-4ca0-b6d5-6d5e0214b697",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    },
+    "s_c181fce5227b0f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3657d577-c888-4f53-a282-c4faeb903254",
+        "model": "unknown"
+      },
+      "human_author": "WeatherboySuper <SuperPlays1020@gmail.com>"
+    }
+  }
+}

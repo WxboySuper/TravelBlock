@@ -40,42 +40,79 @@ jobs:
           # Only the nightly run saves the cache (saving costs about 40 s); everything else just reads it.
           cache-read-only: ${{ github.event_name != 'schedule' }}
 
-      - name: Decode release keystore
+      - name: Decode release signing credentials
+        id: signing
         if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_SIGNING_LINEAGE_BASE64: ${{ secrets.ANDROID_SIGNING_LINEAGE_BASE64 }}
         run: |
           if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
             echo "Missing required Android release signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD)." >&2
+            echo "Configure these repository secrets before publishing from main (and optionally ANDROID_SIGNING_LINEAGE_BASE64 for in-place v3 key rotation)." >&2
             exit 1
           fi
           KEYSTORE_PATH="${RUNNER_TEMP}/travelblock-release.jks"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
           chmod 600 "$KEYSTORE_PATH"
+          if [ -n "$ANDROID_SIGNING_LINEAGE_BASE64" ]; then
+            LINEAGE_PATH="${RUNNER_TEMP}/travelblock-lineage.bin"
+            printf '%s' "$ANDROID_SIGNING_LINEAGE_BASE64" | tr -d '[:space:]' | base64 --decode > "$LINEAGE_PATH"
+            chmod 600 "$LINEAGE_PATH"
+            echo "has_lineage=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_lineage=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Build signed release APK
+      - name: Build and sign release APK
         if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/travelblock-release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: chmod +x ./gradlew && ./gradlew assembleRelease --no-daemon -PbuildNumber=${{ github.run_number }} -PbuildSha=${{ github.sha }}
-
-      - name: Name the APK
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
-        run: cp app/build/outputs/apk/release/app-release.apk TravelBlock.apk
+          HAS_LINEAGE: ${{ steps.signing.outputs.has_lineage }}
+        run: |
+          chmod +x ./gradlew
+          if [ "$HAS_LINEAGE" = "true" ]; then
+            # Build unsigned and sign with APK Signature Scheme v3 + lineage so Android 10+ (minSdk 29)
+            # devices update in-place from the old signing key without uninstalling or losing data.
+            env -u ANDROID_KEYSTORE_PATH -u ANDROID_KEYSTORE_PASSWORD -u ANDROID_KEY_ALIAS -u ANDROID_KEY_PASSWORD \
+              ./gradlew assembleRelease --no-daemon -PbuildNumber=${{ github.run_number }} -PbuildSha=${{ github.sha }}
+            SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+            BUILD_TOOLS_DIR=$(ls -1d "${SDK_ROOT}"/build-tools/* | sort -V | tail -n 1)
+            ALIGNED_APK="${RUNNER_TEMP}/app-release-aligned.apk"
+            "${BUILD_TOOLS_DIR}/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$ALIGNED_APK"
+            "${BUILD_TOOLS_DIR}/apksigner" sign \
+              --v1-signing-enabled false \
+              --v2-signing-enabled false \
+              --v3-signing-enabled true \
+              --v4-signing-enabled false \
+              --min-sdk-version 29 \
+              --rotation-min-sdk-version 29 \
+              --lineage "${RUNNER_TEMP}/travelblock-lineage.bin" \
+              --ks "$ANDROID_KEYSTORE_PATH" \
+              --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+              --key-pass env:ANDROID_KEY_PASSWORD \
+              --out TravelBlock.apk \
+              "$ALIGNED_APK"
+            "${BUILD_TOOLS_DIR}/apksigner" verify --min-sdk-version 29 TravelBlock.apk
+          else
+            ./gradlew assembleRelease --no-daemon -PbuildNumber=${{ github.run_number }} -PbuildSha=${{ github.sha }}
+            cp app/build/outputs/apk/release/app-release.apk TravelBlock.apk
+          fi
 
       - name: Run tests and unsigned release verification
-        if: !((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch')
+        if: github.event_name != 'workflow_dispatch' && !(github.event_name == 'push' && github.ref == 'refs/heads/main')
         run: chmod +x ./gradlew && ./gradlew test assembleRelease --no-daemon -PbuildNumber=${{ github.run_number }} -PbuildSha=${{ github.sha }}
 
-      - name: Clean up temporary keystore
+      - name: Clean up temporary signing files
         if: always()
-        run: rm -f "${RUNNER_TEMP}/travelblock-release.jks"
+        run: rm -f "${RUNNER_TEMP}/travelblock-release.jks" "${RUNNER_TEMP}/travelblock-lineage.bin" "${RUNNER_TEMP}/app-release-aligned.apk"
 
       - name: Publish to the "latest" release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

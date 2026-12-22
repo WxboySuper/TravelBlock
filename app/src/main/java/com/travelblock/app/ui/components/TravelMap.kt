@@ -32,6 +32,7 @@ import com.travelblock.app.domain.model.GeoPoint
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
+import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Overlay
 import kotlin.math.atan2
@@ -130,7 +131,7 @@ internal fun configureOsmdroid(context: Context) {
 
 internal fun createMapView(context: Context, style: TravelMapStyle): MapView = MapView(context).apply {
     setTileSource(TileSourceFactory.MAPNIK)
-    setBuiltInZoomControls(false)
+    zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
     isTilesScaledToDpi = true
     minZoomLevel = 2.0
     maxZoomLevel = 12.0

@@ -79,7 +79,7 @@ object TripSuggester {
     }
 
     private fun suggestionFor(route: FlightRoute, hubs: List<Airport>, airports: List<Airport>, wish: TripWish): TripSuggestion {
-        if (wish.minutes > AutoSessionPlan.SINGLE_FLIGHT_MAX_MINUTES) return longHaul(route, airports, wish)
+        if (wish.minutes > AutoSessionPlan.SINGLE_FLIGHT_MAX_MINUTES) return longHaul(route, hubs.ifEmpty { airports }, wish)
         val hub = if (wish.connectThroughHubs) HubRouting.connect(route.origin, route.destination, hubs) else null
         val stops = listOfNotNull(route.origin, hub?.hub, route.destination)
         return TripSuggestion(route, hub, hub?.totalFocusMinutes ?: route.estimatedDurationMinutes, stops, isNewTo(route.destination, wish))

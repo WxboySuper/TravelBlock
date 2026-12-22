@@ -26,7 +26,6 @@ class LiveFlightNotificationHelper(private val context: Context) {
     private val notificationManager = NotificationManagerCompat.from(context)
 
     fun createChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val channel = NotificationChannel(CHANNEL_ID, "Flight status", NotificationManager.IMPORTANCE_LOW)
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
     }

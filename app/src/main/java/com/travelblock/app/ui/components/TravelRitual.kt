@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -126,28 +127,7 @@ fun BookingProgressRail(
     ) {
         Box(Modifier.fillMaxWidth().height(dot)) {
             Canvas(Modifier.fillMaxWidth().height(dot)) {
-                val count = steps.size
-                fun centerX(i: Int) = size.width * (i + 0.5f) / count
-                val y = size.height / 2
-                // Upcoming stretch: dotted.
-                drawLine(
-                    color = Sand,
-                    start = Offset(centerX(0), y),
-                    end = Offset(centerX(count - 1), y),
-                    strokeWidth = 3.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 14f), 0f),
-                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                )
-                // Travelled stretch: solid.
-                if (currentIndex > 0) {
-                    drawLine(
-                        color = DuskBlue,
-                        start = Offset(centerX(0), y),
-                        end = Offset(centerX(currentIndex), y),
-                        strokeWidth = 3.dp.toPx(),
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                    )
-                }
+                drawProgressTrack(steps, currentStep)
             }
             Row(Modifier.fillMaxWidth().height(dot)) {
                 steps.forEachIndexed { index, _ ->
@@ -157,18 +137,48 @@ fun BookingProgressRail(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth()) {
-            steps.forEachIndexed { index, step ->
-                val active = index == currentIndex
-                Text(
-                    text = step.label,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (active) Ink else WarmGray,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-            }
+        ProgressLabels(steps, currentStep)
+    }
+}
+
+@Composable
+private fun ProgressLabels(steps: List<BookingFlowStep>, currentStep: BookingFlowStep) {
+    Row(Modifier.fillMaxWidth()) {
+        steps.forEach { step ->
+            Text(
+                text = step.label,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (step == currentStep) Ink else WarmGray,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
+    }
+}
+
+private fun DrawScope.drawProgressTrack(steps: List<BookingFlowStep>, currentStep: BookingFlowStep) {
+    val count = steps.size
+    val currentIndex = steps.indexOf(currentStep)
+    fun centerX(i: Int) = size.width * (i + 0.5f) / count
+    val y = size.height / 2
+    // Upcoming stretch: dotted.
+    drawLine(
+        color = Sand,
+        start = Offset(centerX(0), y),
+        end = Offset(centerX(count - 1), y),
+        strokeWidth = 3.dp.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 14f), 0f),
+        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+    )
+    // Travelled stretch: solid.
+    if (currentIndex > 0) {
+        drawLine(
+            color = DuskBlue,
+            start = Offset(centerX(0), y),
+            end = Offset(centerX(currentIndex), y),
+            strokeWidth = 3.dp.toPx(),
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
     }
 }
 
@@ -454,47 +464,6 @@ private fun GateSequenceRow(
             text = label,
             style = if (active) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge,
             color = if (pending) WarmGray else Ink,
-        )
-    }
-}
-
-@Composable
-fun CheckInCounterHeader(
-    flightNumber: String,
-    modifier: Modifier = Modifier,
-) {
-    PaperCard(modifier = modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Check-in counter",
-                style = MaterialTheme.typography.titleMedium,
-                color = DuskBlue,
-            )
-            StampPill(text = flightNumber)
-        }
-    }
-}
-
-@Composable
-fun PerforatedDivider(
-    modifier: Modifier = Modifier,
-    color: Color = Sand,
-) {
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(2.dp),
-    ) {
-        drawLine(
-            color = color,
-            start = Offset(0f, size.height / 2),
-            end = Offset(size.width, size.height / 2),
-            strokeWidth = 2f,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f),
         )
     }
 }

@@ -94,6 +94,46 @@ class ItineraryPlannerTest {
         assertEquals(FlightItinerary.LONG_LAYOVER_MINUTES, FlightItinerary.layoverMinutesAfter(8))
     }
 
+    @Test
+    fun `falls back to far non-hub airport when all major hubs are within 60 miles of ends`() {
+        val origin = airport("AAA", 0.0, 0.0)
+        val destination = airport("ZZZ", 0.0, 30.0)
+        val nearOriginHub = airport("DEN", 0.0, 0.1)
+        val nearDestHub = airport("DFW", 0.0, 29.9)
+        val farSmall = airport("SML", 0.0, 15.0)
+
+        val trip = ItineraryPlanner.plan(
+            ItineraryRequest(
+                origin = origin,
+                destination = destination,
+                airports = listOf(nearOriginHub, nearDestHub, farSmall),
+                trip = ItineraryTrip(TripPreset("test", "Test", 3), 120),
+            ),
+        )
+
+        assertEquals(listOf("AAA", "SML", "DFW", "ZZZ"), trip?.airports?.map(Airport::code))
+    }
+
+    @Test
+    fun `falls back to non-hub airports when no major hubs exist`() {
+        val origin = airport("AAA", 0.0, 0.0)
+        val destination = airport("ZZZ", 0.0, 30.0)
+        val smallA = airport("SMA", 0.0, 10.0)
+        val smallB = airport("SMB", 0.0, 20.0)
+
+        val trip = ItineraryPlanner.plan(
+            ItineraryRequest(
+                origin = origin,
+                destination = destination,
+                airports = listOf(smallA, smallB),
+                trip = ItineraryTrip(TripPreset("test", "Test", 3), 120),
+            ),
+        )
+
+        assertEquals(listOf("AAA", "SMA", "SMB", "ZZZ"), trip?.airports?.map(Airport::code))
+        assertEquals(LegTimes.forStops(trip!!.airports).sum(), trip.focusMinutes)
+    }
+
     private fun airport(code: String, latitude: Double, longitude: Double) = Airport(
         code, "K$code", code, code, code, null, "United States", latitude, longitude, null,
     )

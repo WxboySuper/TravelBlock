@@ -143,17 +143,21 @@ class HomeViewModel(
 
     private fun loadHome() {
         if (settingsRepository == null) {
-            val currentAirport = airportRepository.getAirportByCode(DefaultOriginCode)
-            uiState = uiState.copy(
-                currentAirport = currentAirport,
-                isLoading = false,
-                errorMessage = if (currentAirport == null) "KOUN could not be loaded." else null,
-            )
-            refreshRoutes()
+            viewModelScope.launch {
+                airportRepository.awaitReady()
+                val currentAirport = airportRepository.getAirportByCode(DefaultOriginCode)
+                uiState = uiState.copy(
+                    currentAirport = currentAirport,
+                    isLoading = false,
+                    errorMessage = if (currentAirport == null) "KOUN could not be loaded." else null,
+                )
+                refreshRoutes()
+            }
             return
         }
 
         viewModelScope.launch {
+            airportRepository.awaitReady()
             settingsRepository.settings.collect { settings ->
                 val currentCode = settings.currentAirportCode
                 if (!uiState.isLoading && uiState.currentAirport?.code == currentCode) return@collect

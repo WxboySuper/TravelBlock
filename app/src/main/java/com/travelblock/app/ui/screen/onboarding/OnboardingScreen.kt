@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +74,11 @@ fun OnboardingScreen(
     var page by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var homeAirport by remember { mutableStateOf(airports.firstOrNull { it.code == UserSettings.DefaultAirportCode }) }
+    LaunchedEffect(airports) {
+        if (homeAirport == null && airports.isNotEmpty()) {
+            homeAirport = airports.firstOrNull { it.code == UserSettings.DefaultAirportCode }
+        }
+    }
     val results = remember(airports, query, homeAirport) {
         val found = AirportSearchEngine.search(airports, query, 30)
         val pinned = homeAirport?.takeIf { query.isBlank() }

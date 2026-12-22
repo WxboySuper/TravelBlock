@@ -89,7 +89,7 @@ private suspend fun restoreArrivedFlight(flight: ActiveFlight, runtime: TravelBl
         ArrivalSummary.fromCompletedFlight(
             flight = flight,
             pointsEarned = legPoints + bonus,
-            routeAirports = runtime.container.airportRepository.getAllAirports(),
+            routeAirports = runtime.container.airportRepository.awaitAirports(),
         ),
     )
 }

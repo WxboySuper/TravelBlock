@@ -1,3 +1,11 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.TaskAction
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -89,3 +97,65 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
+
+abstract class GenerateAirportsAssetTask : DefaultTask() {
+    @get:InputFile
+    abstract val sourceAirportsFile: RegularFileProperty
+
+    @get:OutputFile
+    abstract val outputAssetFile: RegularFileProperty
+
+    @TaskAction
+    fun generate() {
+        val input = sourceAirportsFile.get().asFile
+        val output = outputAssetFile.get().asFile
+        @Suppress("UNCHECKED_CAST")
+        val rawMap = JsonSlurper().parse(input) as Map<String, Any?>
+        val filtered = LinkedHashMap<String, Map<String, Any?>>()
+        val seenCodes = HashSet<String>()
+
+        for ((rawKey, rawValue) in rawMap) {
+            val entry = rawValue as? Map<*, *> ?: continue
+            val code = rawKey.uppercase()
+            if (code.isBlank() || !seenCodes.add(code)) continue
+
+            val name = entry["name"]?.toString() ?: continue
+            val icao = entry["icao"]?.toString()?.trim()?.uppercase().orEmpty()
+            val iata = entry["iata"]?.toString()?.trim()?.uppercase().orEmpty()
+            if (icao.isBlank() || iata.isBlank()) continue
+
+            val lat = (entry["lat"] as? Number)?.toDouble() ?: entry["lat"]?.toString()?.toDoubleOrNull() ?: continue
+            val lon = (entry["lon"] as? Number)?.toDouble() ?: entry["lon"]?.toString()?.toDoubleOrNull() ?: continue
+            if (!lat.isFinite() || !lon.isFinite() || lat !in -90.0..90.0 || lon !in -180.0..180.0) continue
+
+            val compact = LinkedHashMap<String, Any?>(9)
+            compact["icao"] = icao
+            compact["iata"] = iata
+            compact["name"] = name
+            val city = entry["city"]?.toString().orEmpty()
+            if (city.isNotEmpty()) compact["city"] = city
+            val state = entry["state"]?.toString()?.takeIf { it.isNotBlank() }
+            if (state != null) compact["state"] = state
+            val country = entry["country"]?.toString().orEmpty()
+            if (country.isNotEmpty()) compact["country"] = country
+            val elevation = (entry["elevation"] as? Number)?.toInt() ?: entry["elevation"]?.toString()?.toIntOrNull()
+            if (elevation != null) compact["elevation"] = elevation
+            compact["lat"] = lat
+            compact["lon"] = lon
+
+            filtered[code] = compact
+        }
+
+        output.parentFile?.mkdirs()
+        output.writeText(JsonOutput.toJson(filtered), Charsets.UTF_8)
+        logger.lifecycle("Generated ${output.path} with ${filtered.size} usable airports (${output.length()} bytes).")
+    }
+}
+
+tasks.register<GenerateAirportsAssetTask>("generateAirportsAsset") {
+    group = "assets"
+    description = "Pre-filters data/airports.json into a minified app/src/main/assets/airports.json with only routable airports."
+    sourceAirportsFile.set(rootProject.layout.projectDirectory.file("data/airports.json"))
+    outputAssetFile.set(layout.projectDirectory.file("src/main/assets/airports.json"))
+}
+

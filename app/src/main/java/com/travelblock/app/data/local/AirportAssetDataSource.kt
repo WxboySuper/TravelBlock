@@ -9,8 +9,8 @@ class AirportAssetDataSource(
 ) {
     fun loadAirports(): List<Airport> {
         return runCatching {
-            context.assets.open(AirportAssetName).bufferedReader().use { reader ->
-                parser.parse(reader.readText())
+            context.assets.open(AirportAssetName).buffered().use { inputStream ->
+                parser.parse(inputStream)
             }
         }.getOrElse { emptyList() }
     }

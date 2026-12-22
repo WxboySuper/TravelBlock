@@ -49,6 +49,7 @@ import com.travelblock.app.ui.screen.cockpit.CockpitScreen
 import com.travelblock.app.ui.screen.cockpit.CockpitActions
 import com.travelblock.app.ui.screen.diversion.DiversionScreen
 import com.travelblock.app.ui.screen.home.HomeScreen
+import com.travelblock.app.ui.screen.logbook.AirportLookup
 import com.travelblock.app.ui.screen.logbook.FlightLogDetailScreen
 import com.travelblock.app.ui.screen.logbook.LogbookScreen
 import com.travelblock.app.ui.screen.settings.SettingsScreen
@@ -71,6 +72,7 @@ import com.travelblock.app.ui.theme.TravelBlockTheme
 fun TravelBlockApp(openArrivalRequested: Boolean = false) {
     val context = LocalContext.current.applicationContext
     val container = remember(context) { TravelBlockContainer(context) }
+    LaunchedEffect(container) { container.airportRepository.preload() }
     val settings by container.settingsRepository.settings.collectAsState(initial = UserSettings())
     // Every screen is designed in the daylight journal palette, so the Material components use it too
     // regardless of the phone's dark mode. The cockpit applies its own night styling.
@@ -109,8 +111,9 @@ private fun OnboardingFlow(
     coroutineScope: CoroutineScope,
     activity: MainActivity?,
 ) {
+    val airports by container.airportRepository.airportsFlow.collectAsState()
     OnboardingScreen(
-        airports = remember(container) { container.airportRepository.getAllAirports() },
+        airports = airports,
         onFinish = { homeAirport, requestNotifications ->
             coroutineScope.launch {
                 homeAirport?.let {
@@ -486,11 +489,16 @@ private fun NavGraphBuilder.logbookRoute(
     runtime: TravelBlockRuntime,
 ) {
     composable(TravelBlockDestination.Logbook.route) {
+        val airportsReady by runtime.container.airportRepository.isReadyFlow.collectAsState()
+        val airportLookup: AirportLookup = remember(runtime.container.airportRepository, airportsReady) {
+            runtime.container.airportRepository::getAirportByCode
+        }
         LogbookScreen(
             flightLogRepository = runtime.container.flightLogRepository,
             onFlightSelected = { id ->
                 navController.navigate(TravelBlockDestination.LogbookDetail.createRoute(id))
             },
+            airportLookup = airportLookup,
         )
     }
 }
@@ -508,10 +516,15 @@ private fun NavGraphBuilder.logbookDetailRoute(
         ),
     ) { entry ->
         val id = entry.arguments?.getString(TravelBlockDestination.LogbookDetail.FlightIdArg).orEmpty()
+        val airportsReady by runtime.container.airportRepository.isReadyFlow.collectAsState()
+        val airportLookup: AirportLookup = remember(runtime.container.airportRepository, airportsReady) {
+            runtime.container.airportRepository::getAirportByCode
+        }
         FlightLogDetailScreen(
             flightId = id,
             flightLogRepository = runtime.container.flightLogRepository,
             onBack = { navController.popBackStack() },
+            airportLookup = airportLookup,
         )
     }
 }

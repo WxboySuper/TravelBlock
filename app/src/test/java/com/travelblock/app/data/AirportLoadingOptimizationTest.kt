@@ -139,6 +139,7 @@ class AirportLoadingOptimizationTest {
             )
 
             repository.preload()
+            while (providerCallCount.get() == 0) Thread.sleep(5)
             assertFalse(repository.isReadyFlow.value)
 
             // A screen restored after process death can read airports while the preload is still running. It

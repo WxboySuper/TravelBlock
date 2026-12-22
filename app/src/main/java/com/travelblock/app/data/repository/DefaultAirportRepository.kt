@@ -25,10 +25,10 @@ class DefaultAirportRepository(
         val byCode: Map<String, Airport>,
     )
 
-    private val loadStarted = AtomicBoolean(false)
+    private val preloadStarted = AtomicBoolean(false)
     private val catalogDeferred = CompletableDeferred<AirportCatalog>()
-    @Volatile
-    private var loadedCatalog: AirportCatalog? = null
+    // Synchronized lazy: the asset is parsed once, and a reader that arrives mid-load waits for the result.
+    private val catalog: AirportCatalog by lazy { buildCatalog() }
 
     private val _airportsFlow = MutableStateFlow<List<Airport>>(emptyList())
     override val airportsFlow: StateFlow<List<Airport>> = _airportsFlow.asStateFlow()
@@ -45,55 +45,39 @@ class DefaultAirportRepository(
     }
 
     override fun preload() {
-        if (!loadStarted.compareAndSet(false, true)) return
-        preloadScope.launch {
-            completeCatalog(buildCatalog())
-        }
+        if (!preloadStarted.compareAndSet(false, true)) return
+        preloadScope.launch { loadCatalog() }
     }
 
     override suspend fun awaitReady() {
-        if (loadedCatalog != null) return
+        if (catalogDeferred.isCompleted) return
         preload()
         catalogDeferred.await()
     }
 
     override suspend fun awaitAirports(): List<Airport> {
         awaitReady()
-        return loadedCatalog?.airports.orEmpty()
+        return loadCatalog().airports
     }
 
-    override fun getAllAirports(): List<Airport> {
-        return currentCatalogOrLoadSynchronously()?.airports.orEmpty()
-    }
+    override fun getAllAirports(): List<Airport> = loadCatalog().airports
 
     override fun getAirportByCode(code: String): Airport? {
         val normalizedCode = code.trim().uppercase()
         if (normalizedCode.isEmpty()) return null
-        return currentCatalogOrLoadSynchronously()?.byCode?.get(normalizedCode)
+        return loadCatalog().byCode[normalizedCode]
     }
 
     override fun getReachableAirports(originCode: String, durationMinutes: Int): List<FlightRoute> {
-        val catalog = currentCatalogOrLoadSynchronously() ?: return emptyList()
         val normalizedCode = originCode.trim().uppercase()
         if (normalizedCode.isEmpty()) return emptyList()
+        val catalog = loadCatalog()
         val origin = catalog.byCode[normalizedCode] ?: return emptyList()
         return routeEngine.findReachableRoutes(
             origin = origin,
             airports = catalog.airports,
             durationMinutes = durationMinutes,
         )
-    }
-
-    private fun currentCatalogOrLoadSynchronously(): AirportCatalog? {
-        loadedCatalog?.let { return it }
-        if (preloadAsync) {
-            preload()
-            return loadedCatalog
-        }
-        if (loadStarted.compareAndSet(false, true)) {
-            return completeCatalog(buildCatalog())
-        }
-        return loadedCatalog
     }
 
     private fun buildCatalog(): AirportCatalog {
@@ -116,11 +100,17 @@ class DefaultAirportRepository(
         )
     }
 
-    private fun completeCatalog(catalog: AirportCatalog): AirportCatalog {
-        loadedCatalog = catalog
-        _airportsFlow.value = catalog.airports
-        _isReadyFlow.value = true
-        catalogDeferred.complete(catalog)
-        return catalog
+    /**
+     * Publishes outside the lazy block: completing the deferred can resume a waiter on this same thread, and
+     * reading the catalog from inside its own initializer would parse the asset a second time.
+     */
+    private fun loadCatalog(): AirportCatalog {
+        val loaded = catalog
+        if (!catalogDeferred.isCompleted) {
+            _airportsFlow.value = loaded.airports
+            _isReadyFlow.value = true
+            catalogDeferred.complete(loaded)
+        }
+        return loaded
     }
 }

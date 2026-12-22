@@ -110,7 +110,7 @@ class AirportLoadingOptimizationTest {
     }
 
     @Test
-    fun asyncPreloadRunsOnlyOnIoDispatcherOnceAndNeverBlocksMainThread() = runTest {
+    fun asyncPreloadRunsOnIoOnceAndEarlyReadsWaitForIt() = runTest {
         val mainThreadName = Thread.currentThread().name
         val providerThreadName = AtomicReference<String?>(null)
         val providerCallCount = AtomicInteger(0)
@@ -138,12 +138,15 @@ class AirportLoadingOptimizationTest {
                 preloadAsync = true,
             )
 
-            // Regression guard: synchronous reads before preload finishes must NOT run provider on main thread.
-            assertTrue(repository.getAllAirports().isEmpty())
-            assertNull(repository.getAirportByCode("KOUN"))
+            repository.preload()
             assertFalse(repository.isReadyFlow.value)
 
-            gate.complete(Unit)
+            // A screen restored after process death can read airports while the preload is still running. It
+            // must get the full list, not an empty one it would then keep for the whole flight.
+            val release = Thread { Thread.sleep(100); gate.complete(Unit) }.apply { start() }
+            assertEquals(2, repository.getAllAirports().size)
+            assertEquals("KOUN", repository.getAirportByCode("KOUN")?.code)
+            release.join()
             repository.awaitReady()
 
             assertTrue(
